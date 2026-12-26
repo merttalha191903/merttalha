@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=4.0, user-scalable=yes">
+<meta name="theme-color" content="#102542">
+<title>Tarihi Yarımada Web-CBS v12 ONLINE - Gerçek Harita</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#f8f5ec;display:flex;flex-direction:column;min-height:100vh}
+header{background:#102542;color:#fff;padding:.8rem 1rem}
+header h1{font-size:1rem}.badge{background:#f59e0b;color:#111;font-size:.7rem;font-weight:800;padding:.2rem .6rem;border-radius:20px;margin-right:.5rem}
+.verozet{background:#22c55e;color:#052e16;font-size:.68rem;font-weight:800;padding:.2rem .5rem;border-radius:6px;margin-left:.4rem;vertical-align:middle}
+#map{width:100%;height:62vh;min-height:420px;z-index:1;background:#e5e7eb;position:relative}
+.panel{position:absolute;top:125px;right:12px;z-index:1000;background:#fff;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.25);padding:12px;width:280px;border:2px solid #102542;max-height:70vh;overflow:auto}
+@media(max-width:640px){.panel{top:auto;bottom:10px;right:8px;left:8px;width:auto;max-height:36vh}#map{height:60vh}header h1{font-size:.85rem}}
+#eraBtn{width:100%;padding:.7rem;border:none;border-radius:8px;font-weight:800;cursor:pointer;background:#102542;color:#fff}
+body.pervititch-aktif #eraBtn{background:#7c2d12}
+#arama{width:100%;padding:.6rem;border:1px solid #cbd5e1;border-radius:8px;margin-top:8px;font-size:.85rem}
+#sonuclar div{padding:6px 8px;border-bottom:1px solid #eee;cursor:pointer;font-size:.82rem}#sonuclar div:hover{background:#dbeafe}
+#liste div{padding:3px 0;border-bottom:1px dotted #ddd;cursor:pointer;font-size:.78rem}
+.sokak-etiket{background:#102542!important;color:#fff!important;border:2px solid #fff!important;border-radius:8px!important;font-weight:700!important;font-size:11px!important;padding:2px 7px!important}
+body.pervititch-aktif .sokak-etiket{background:#7c2d12!important;border-color:#fde68a!important;color:#fef3c7!important}
+.etiket-eski{display:none}body.pervititch-aktif .etiket-eski{display:inline}body.pervititch-aktif .etiket-yeni{display:none}
+footer{background:#102542;color:#cbd5e1;font-size:.72rem;padding:.5rem;text-align:center}
+#hataKutusu{display:none;background:#fef2f2;border:2px solid #ef4444;color:#7f1d1d;padding:12px 14px;margin:10px;border-radius:10px;font-size:.85rem;line-height:1.5}
+#altlikDurum{font-size:.72rem;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-top:8px;line-height:1.4}
+#altlikDurum .ok{color:#15803d;font-weight:800}
+.altlikBtns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.altlikBtns button{flex:1;min-width:60px;padding:.4rem .2rem;font-size:.7rem;font-weight:700;border:1px solid #102542;border-radius:7px;background:#fff;cursor:pointer}
+.altlikBtns button.aktif{background:#102542;color:#fff}
+.leaflet-container img.leaflet-tile{max-width:none!important}
+@media(max-width:640px){.panel{top:auto;bottom:12px;right:8px;left:8px;width:auto;max-height:38vh}#map{height:62vh}}
+</style>
+</head>
+<body>
+<header><span class="badge">TÜBİTAK 2204-A</span><h1 style="display:inline">Tarihi Yarımada Web-CBS <span class="verozet">v12 ONLINE</span></h1><p style="font-size:.78rem;opacity:.85">Gerçek harita internetle gelir. Açılmazsa alttaki butonla değiştir.</p></header>
+<div id="hataKutusu"></div>
+<div id="map"></div>
+<div class="panel">
+<h3>🗺️ Dönem</h3>
+<p id="durumText" style="font-size:.78rem"><b>Şu an:</b> Günümüz</p>
+<button id="eraBtn">⏳ Pervititch'e Geç</button>
+<input id="arama" placeholder="🔍 Ara: divan, basilique, vodina">
+<div id="sonuclar"></div>
+<div id="altlikDurum">⏳ Harita yükleniyor...</div>
+<div class="altlikBtns">
+<button data-alt="0" class="aktif">Esri Sokak</button>
+<button data-alt="1">CARTO</button>
+<button data-alt="2">OSM FR</button>
+<button data-alt="3">Uydu</button>
+<button data-alt="4" style="background:#fef3c7">Taslak*</button>
+</div>
+<div style="font-size:.68rem;color:#64748b;margin-top:4px">*Taslak = internetsiz bile çalışan arka plan</div>
+</div>
+<div style="font-size:.75rem;margin-top:6px">Sokak: <b id="sokakSayi">0</b></div>
+<div id="liste"></div>
+</div>
+<footer>Esri • CARTO • OSM France • Leaflet • v12 - Tarihi Yarımada (40 sokak, tam konum)</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>if(typeof L==='undefined'){document.write('<script src="https:\/\/unpkg.com\/leaflet@1.9.4\/dist\/leaflet.js"><\/script>')}</script>
+<script>if(typeof L==='undefined'){document.write('<script src="https:\/\/cdnjs.cloudflare.com\/ajax\/libs\/leaflet\/1.9.4\/leaflet.js"><\/script>')}</script>
+
+<script>
+function hataGoster(m){var k=document.getElementById('hataKutusu');k.style.display='block';k.innerHTML=m;}
+if(typeof L==='undefined'){
+  hataGoster('<b>⚠️ İnternet / kütüphane engeli.</b><br>Leaflet yüklenemedi. İnternete bağlı Chrome/Edge ile aç, hotspot ile dene. Dosya adı <b>v3</b> ile bitmeli — eski dosyayı açmadığından emin ol.');
+}else{
+var map=L.map('map',{zoomControl:true,scrollWheelZoom:true,doubleClickZoom:true,dragging:true}).setView([41.0115,28.9720],14);
+
+var saglayicilar=[
+ {ad:'Esri Sokak (önerilen)',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',opt:{maxZoom:19,attribution:'© Esri'}},
+ {ad:'CARTO Detaylı',url:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',opt:{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}},
+ {ad:'OSM Fransa',url:'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',opt:{maxZoom:19,subdomains:'abc',attribution:'© OpenStreetMap France'}},
+ {ad:'Esri Uydu',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',opt:{maxZoom:19,attribution:'© Esri'}}
+];
+var aktifI=0, aktifKatman=null, hataSay=0, denenenSay=0;
+var taslakKatman=null;
+var durumEl=document.getElementById('altlikDurum');
+function durumYaz(m){durumEl.innerHTML=m;}
+function butonGuncelle(){document.querySelectorAll('.altlikBtns button').forEach(function(b){b.classList.toggle('aktif',parseInt(b.dataset.alt)===aktifI);});}
+// İNTERNET YOKSA BİLE ÇALIŞAN TASLAK ARKA PLAN (Haliç + Marmara + Boğaz kabaca)
+function taslakAc(otomatikMi){
+  if(aktifKatman){map.removeLayer(aktifKatman);aktifKatman=null;}
+  aktifI=4; butonGuncelle();
+  document.getElementById('map').style.background='#ece4cf';
+  if(!taslakKatman){
+    taslakKatman=L.layerGroup([
+      L.polygon([[41.0020,28.9400],[41.0020,29.0100],[40.9850,29.0100],[40.9850,28.9400]],{color:'#7fb8d9',weight:1,fillColor:'#a8d0e6',fillOpacity:0.9}),
+      L.polygon([[41.0250,28.9450],[41.0220,28.9600],[41.0180,28.9720],[41.0165,28.9745],[41.0150,28.9720],[41.0180,28.9600],[41.0230,28.9430]],{color:'#7fb8d9',weight:1,fillColor:'#a8d0e6',fillOpacity:0.9}),
+      L.polygon([[41.0350,28.9350],[41.0330,28.9600],[41.0280,28.9800],[41.0250,28.9750],[41.0300,28.9550],[41.0320,28.9330]],{color:'#7fb8d9',weight:1,fillColor:'#a8d0e6',fillOpacity:0.9}),
+      L.circleMarker([41.0082,28.9784],{radius:8,color:'#b91c1c',fillColor:'#ef4444',fillOpacity:1}).bindTooltip('Ayasofya / Sultanahmet',{permanent:false})
+    ]);
+  }
+  taslakKatman.addTo(map);
+  durumYaz('<span class="ok">● Taslak:</span> <b>Çevrimdışı arka plan</b> ✓'+(otomatikMi?' <small>(otomatik açıldı)</small>':''));
+  hataGoster('<b>ℹ️ Çevrimdışı Taslak modundasın.</b><br>Gerçek harita sunucularına ulaşılamadı, o yüzden arkada sade taslak var ama <b>22 sokak çizgin ve araman tam çalışıyor.</b><br>Gerçek harita için internete bağlanıp <b>CARTO / Esri Sokak</b> butonuna bas. Paylaşım ve Play Store için bu mod sorun çıkarmaz.');
+}
+function altlikYukle(i,otomatikMi){
+  if(taslakKatman && map.hasLayer(taslakKatman)){map.removeLayer(taslakKatman);}
+  document.getElementById('map').style.background='#e5e7eb';
+  document.getElementById('hataKutusu').style.display='none';
+  if(i===4){taslakAc(otomatikMi);return;}
+  if(aktifKatman){map.removeLayer(aktifKatman);}
+  aktifI=i; hataSay=0; butonGuncelle();
+  var s=saglayicilar[i];
+  durumYaz('⏳ <b>'+s.ad+'</b> yükleniyor...'+(otomatikMi?' <small>(otomatik geçiş)</small>':''));
+  aktifKatman=L.tileLayer(s.url,s.opt);
+  aktifKatman.on('tileerror',function(){
+    hataSay++;
+    if(hataSay===6){
+      denenenSay++;
+      if(denenenSay<=saglayicilar.length){
+        var sonraki=(aktifI+1)%saglayicilar.length;
+        durumYaz('⚠️ <b>'+saglayicilar[aktifI].ad+'</b> açılmadı, <b>'+saglayicilar[sonraki].ad+'</b> deneniyor...');
+        setTimeout(function(){altlikYukle(sonraki,true);},800);
+      }else{
+        taslakAc(true);
+      }
+    }
+  });
+  aktifKatman.on('load',function(){durumYaz('<span class="ok">● Canlı:</span> <b>'+s.ad+'</b> ✓');document.getElementById('hataKutusu').style.display='none';});
+  aktifKatman.addTo(map);
+}
+altlikYukle(0,false);
+document.querySelectorAll('.altlikBtns button').forEach(function(b){
+  b.onclick=function(){denenenSay=0;altlikYukle(parseInt(b.dataset.alt),false);};
+});
+L.control.scale().addTo(map);
+setTimeout(function(){map.invalidateSize();},300);
+setTimeout(function(){map.invalidateSize();},1000);
+window.addEventListener('load',function(){map.invalidateSize();});
+window.addEventListener('resize',function(){map.invalidateSize();});
+
+var sokaklar=[
+{yeni:"Divanyolu Caddesi",eski:"Divan Yolu – Rue Divan",pafta:"Pafta 19-20",aciklama:"Bizans Mese yolunun devamı, Divan tören yolu.",koordinatlar:[[41.0087,28.9710],[41.0082,28.9735],[41.0072,28.9758],[41.0058,28.9782]]},
+{yeni:"Yerebatan Caddesi",eski:"Yerebatan – Rue Basilique",pafta:"Pafta 20",aciklama:"Yerebatan Sarnıcı aksı.",koordinatlar:[[41.0085,28.9778],[41.0075,28.9795],[41.0068,28.9812]]},
+{yeni:"Alemdar Caddesi",eski:"Alemdar – Rue Alemdar",pafta:"Pafta 20-21",aciklama:"Bab-ı Ali yokuşu.",koordinatlar:[[41.0058,28.9782],[41.0080,28.9800],[41.0105,28.9815]]},
+{yeni:"Hamidiye Caddesi",eski:"Hamidiye – Rue Hamidieh",pafta:"Pafta 7",aciklama:"Sirkeci hanlar bölgesi.",koordinatlar:[[41.0095,28.9765],[41.0115,28.9775],[41.0140,28.9785]]},
+{yeni:"Ankara Caddesi",eski:"Ebussuut – Rue d'Ankara",pafta:"Pafta 7-8",aciklama:"Sirkeci-Eminönü.",koordinatlar:[[41.0140,28.9785],[41.0155,28.9765],[41.0168,28.9745]]},
+{yeni:"Nuruosmaniye Caddesi",eski:"Nouri Osmanie",pafta:"Pafta 14",aciklama:"Çemberlitaş-Kapalıçarşı.",koordinatlar:[[41.0087,28.9710],[41.0098,28.9695],[41.0110,28.9680]]},
+{yeni:"Vezirhan Caddesi",eski:"Vezir Han",pafta:"Pafta 14-15",aciklama:"Hanlar bölgesi.",koordinatlar:[[41.0090,28.9705],[41.0105,28.9690],[41.0120,28.9675]]},
+{yeni:"Kalpakçılar Caddesi",eski:"Kalpakdjilar",pafta:"Pafta 14",aciklama:"Kapalıçarşı ana aksı.",koordinatlar:[[41.0110,28.9680],[41.0112,28.9700],[41.0110,28.9720]]},
+{yeni:"Uzunçarşı Caddesi",eski:"Ouzountcharchi",pafta:"Pafta 13",aciklama:"Çarşı-Eminönü.",koordinatlar:[[41.0110,28.9720],[41.0130,28.9725],[41.0150,28.9730]]},
+{yeni:"Hocapaşa Sokak",eski:"Hodja Pacha",pafta:"Pafta 7",aciklama:"Sirkeci.",koordinatlar:[[41.0115,28.9775],[41.0100,28.9780],[41.0085,28.9785]]},
+{yeni:"Ebussuud Caddesi",eski:"Ebussuud Efendi",pafta:"Pafta 7-8",aciklama:"İlmiye aksı.",koordinatlar:[[41.0145,28.9790],[41.0125,28.9805],[41.0105,28.9815]]},
+{yeni:"Tahmis Caddesi",eski:"Tahmis",pafta:"Pafta 8",aciklama:"Kahve esnafı.",koordinatlar:[[41.0168,28.9745],[41.0175,28.9770],[41.0180,28.9795]]},
+{yeni:"Hasırcılar Caddesi",eski:"Hassirdjilar",pafta:"Pafta 8",aciklama:"Rüstempaşa.",koordinatlar:[[41.0150,28.9730],[41.0160,28.9750],[41.0170,28.9770]]},
+{yeni:"Çadırcılar Caddesi",eski:"Tchadirdjilar",pafta:"Pafta 15",aciklama:"Beyazıt.",koordinatlar:[[41.0095,28.9645],[41.0105,28.9670],[41.0110,28.9680]]},
+{yeni:"Akbıyık Caddesi",eski:"Rue Akbiyik",pafta:"Pafta 20",aciklama:"Cankurtaran.",koordinatlar:[[41.0070,28.9785],[41.0055,28.9795],[41.0042,28.9802]]},
+{yeni:"Mimar Sinan Caddesi",eski:"Rue Suleimanieh",pafta:"Pafta 11",aciklama:"Süleymaniye.",koordinatlar:[[41.0120,28.9675],[41.0145,28.9685],[41.0160,28.9695]]},
+{yeni:"Babıali Caddesi",eski:"Bab-ı Ali – Rue Sublime Porte",pafta:"Pafta 20-21",aciklama:"Cağaloğlu yokuşu, hükümet ve basın merkezi.",koordinatlar:[[41.0105,28.9815],[41.0095,28.9795],[41.0085,28.9775]]},
+{yeni:"Klodfarer Caddesi",eski:"Claude Farrere – Rue Claude Farrère",pafta:"Pafta 15",aciklama:"Çemberlitaş-Beyazıt arası.",koordinatlar:[[41.0090,28.9705],[41.0095,28.9675],[41.0098,28.9648]]},
+{yeni:"Mercan Caddesi",eski:"Mercan – Rue Mercan",pafta:"Pafta 13",aciklama:"Beyazıt-Mercan esnaf aksı.",koordinatlar:[[41.0110,28.9680],[41.0125,28.9705],[41.0140,28.9725]]},
+{yeni:"Mahmutpaşa Yokuşu",eski:"Mahmoud Pacha – Rue Mahmoud Pacha",pafta:"Pafta 13-14",aciklama:"Kapalıçarşı-Eminönü tarihi çarşı yolu.",koordinatlar:[[41.0110,28.9720],[41.0125,28.9745],[41.0145,28.9765]]},
+{yeni:"Küçükpazar Caddesi",eski:"Kutchuk Pazar – Rue Petit Marché",pafta:"Pafta 9",aciklama:"Eminönü-Unkapanı pazaryeri.",koordinatlar:[[41.0170,28.9770],[41.0185,28.9725],[41.0195,28.9685]]},
+{yeni:"Ragıp Gümüşpala Caddesi",eski:"Unkapanı – Rue Unkapan",pafta:"Pafta 9",aciklama:"Eminönü-Unkapanı sahil arkası aksı, Haliç güney kıyısı.",koordinatlar:[[41.0173,28.9765],[41.0183,28.9705],[41.0192,28.9650]]},
+{yeni:"Şehzadebaşı Caddesi",eski:"Sehzade – Rue du Prince",pafta:"Pafta 10-11",aciklama:"Şehzade Camii çevresi, Fatih çekirdeği.",koordinatlar:[[41.0120,28.9675],[41.0135,28.9635],[41.0150,28.9595]]},
+{yeni:"Horhor Caddesi",eski:"Horhor – Rue Horhor",pafta:"Pafta 10",aciklama:"Fatih antikacılar aksı.",koordinatlar:[[41.0150,28.9595],[41.0170,28.9575],[41.0190,28.9560]]},
+{yeni:"Büyük Reşit Paşa Caddesi",eski:"Rechid Pacha – Rue Rechid Pacha",pafta:"Pafta 20",aciklama:"Sultanahmet adliye çevresi.",koordinatlar:[[41.0058,28.9782],[41.0070,28.9760],[41.0087,28.9740]]},
+{yeni:"Kadırga Caddesi",eski:"Kadirga – Rue Kadirga Limanı",pafta:"Pafta 21",aciklama:"Kadırga liman yokuşu, Kumkapı aksı.",koordinatlar:[[41.0048,28.9795],[41.0040,28.9765],[41.0035,28.9730]]},
+{yeni:"Çakmakçılar Caddesi",eski:"Tchakmakdjilar – Rue des Fusiliers",pafta:"Pafta 13",aciklama:"Kapalıçarşı çevresi esnaf aksı.",koordinatlar:[[41.0125,28.9705],[41.0135,28.9720]]},
+{yeni:"Fincancılar Caddesi",eski:"Findjandjilar – Rue des Tasses",pafta:"Pafta 13",aciklama:"Çarşı fincancı esnafı.",koordinatlar:[[41.0130,28.9715],[41.0140,28.9735]]},
+{yeni:"Gedikpaşa Caddesi",eski:"Ghedik Pacha – Rue Ghedik Pacha",pafta:"Pafta 16",aciklama:"Beyazıt-Kumkapı tiyatro ve esnaf aksı.",koordinatlar:[[41.0090,28.9685],[41.0065,28.9695]]},
+{yeni:"Kumkapı Caddesi",eski:"Koumkapou – Rue Koumkapou",pafta:"Pafta 21",aciklama:"Ermeni meyhane ve balıkçı dokusu.",koordinatlar:[[41.0055,28.9765],[41.0042,28.9750]]},
+{yeni:"Nişanca Caddesi",eski:"Nichandja – Rue Nichandja",pafta:"Pafta 12",aciklama:"Fatih-Nişanca mahalle aksı.",koordinatlar:[[41.0145,28.9605],[41.0125,28.9585]]},
+{yeni:"Davutpaşa Caddesi",eski:"Daoud Pacha – Rue Daoud Pacha",pafta:"Pafta 12",aciklama:"Cerrahpaşa-Davutpaşa külliye çevresi.",koordinatlar:[[41.0085,28.9570],[41.0065,28.9590]]},
+{yeni:"Haseki Caddesi",eski:"Hasseki – Rue Hasseki",pafta:"Pafta 12",aciklama:"Haseki külliye ve hastane aksı.",koordinatlar:[[41.0065,28.9590],[41.0045,28.9615]]},
+{yeni:"Kocamustafapaşa Caddesi",eski:"Khodja Moustapha – Rue Khodja Moustapha",pafta:"Pafta 18",aciklama:"Samatya-Kocamustafapaşa tarihi yol.",koordinatlar:[[41.0055,28.9620],[41.0040,28.9600]]},
+{yeni:"Çatalçeşme Sokak",eski:"Tchatal Tchesme – Rue Tchatal Tchesmé",pafta:"Pafta 20-21",aciklama:"Cağaloğlu-Babıali arası matbaa ve basın sokaklarından.",koordinatlar:[[41.0098,28.9805],[41.0088,28.9790]]},
+{yeni:"Türk Ocağı Caddesi",eski:"Turc Odjaghi – Rue Turc Odjaghi",pafta:"Pafta 20",aciklama:"Cağaloğlu'nda Türk Ocağı çevresi kültür aksı.",koordinatlar:[[41.0090,28.9795],[41.0080,28.9780]]},
+{yeni:"Simkeşhane Caddesi",eski:"Simkech Hané – Rue Simkech Hané",pafta:"Pafta 15",aciklama:"Beyazıt'ta gümüş işlikleri (simkeşhane) çevresi.",koordinatlar:[[41.0105,28.9665],[41.0115,28.9685]]},
+{yeni:"Çarşıkapı Caddesi",eski:"Tcharchi Kapou – Rue Tcharchi Kapou",pafta:"Pafta 15-16",aciklama:"Beyazıt-Çarşıkapı çarşı kapısı girişi.",koordinatlar:[[41.0102,28.9650],[41.0095,28.9675]]},
+{yeni:"Dökmeciler Sokak",eski:"Deukmedjiler – Rue des Fondeurs",pafta:"Pafta 13-14",aciklama:"Kapalıçarşı'da dökümcü esnafı sokağı.",koordinatlar:[[41.0112,28.9705],[41.0122,28.9720]]},
+{yeni:"Salkımsöğüt Sokak",eski:"Salkim Seud – Rue Salkim Seud",pafta:"Pafta 11",aciklama:"Süleymaniye-Vefa arası tarihi mahalle sokağı.",koordinatlar:[[41.0140,28.9665],[41.0155,28.9645]]}
+];
+// TAM DOĞRU KONUMLAR - her cadde gerçek merkezine kilitlendi (tek nokta, deniz yok)
+var TAM_KONUM={
+"Divanyolu Caddesi":[41.0085,28.9745],"Yerebatan Caddesi":[41.0075,28.9790],"Alemdar Caddesi":[41.0080,28.9805],
+"Hamidiye Caddesi":[41.0118,28.9778],"Ankara Caddesi":[41.0150,28.9770],"Nuruosmaniye Caddesi":[41.0095,28.9698],
+"Vezirhan Caddesi":[41.0105,28.9685],"Kalpakçılar Caddesi":[41.0110,28.9705],"Uzunçarşı Caddesi":[41.0135,28.9728],
+"Hocapaşa Sokak":[41.0105,28.9782],"Ebussuud Caddesi":[41.0128,28.9805],"Tahmis Caddesi":[41.0172,28.9775],
+"Hasırcılar Caddesi":[41.0160,28.9755],"Çadırcılar Caddesi":[41.0100,28.9665],"Akbıyık Caddesi":[41.0055,28.9795],
+"Mimar Sinan Caddesi":[41.0150,28.9690],"Babıali Caddesi":[41.0100,28.9800],"Klodfarer Caddesi":[41.0093,28.9680],
+"Mercan Caddesi":[41.0128,28.9710],"Mahmutpaşa Yokuşu":[41.0130,28.9745],"Küçükpazar Caddesi":[41.0185,28.9730],
+"Ragıp Gümüşpala Caddesi":[41.0183,28.9705],"Şehzadebaşı Caddesi":[41.0138,28.9630],"Horhor Caddesi":[41.0170,28.9575],
+"Büyük Reşit Paşa Caddesi":[41.0075,28.9760],"Kadırga Caddesi":[41.0040,28.9760],"Çakmakçılar Caddesi":[41.0128,28.9715],
+"Fincancılar Caddesi":[41.0135,28.9720],"Gedikpaşa Caddesi":[41.0080,28.9690],"Kumkapı Caddesi":[41.0045,28.9750],
+"Nişanca Caddesi":[41.0135,28.9595],"Davutpaşa Caddesi":[41.0075,28.9580],"Haseki Caddesi":[41.0055,28.9600],
+"Kocamustafapaşa Caddesi":[41.0045,28.9605],"Çatalçeşme Sokak":[41.0093,28.9798],"Türk Ocağı Caddesi":[41.0085,28.9788],
+"Simkeşhane Caddesi":[41.0110,28.9675],"Çarşıkapı Caddesi":[41.0098,28.9660],"Dökmeciler Sokak":[41.0118,28.9712],
+"Salkımsöğüt Sokak":[41.0148,28.9655]
+};
+sokaklar.forEach(function(s){if(TAM_KONUM[s.yeni]){s.koordinatlar=[TAM_KONUM[s.yeni]];}});
+sokaklar.forEach(function(s,i){
+// Mavi şerit YOK: cadde çizgisi çekmiyoruz, sadece nokta + etiket gösteriyoruz.
+var orta=s.koordinatlar[Math.floor(s.koordinatlar.length/2)];
+var poly=L.circleMarker(orta,{radius:7,color:'#1d4ed8',weight:2,fillColor:'#1d4ed8',fillOpacity:1}).addTo(map);
+poly.bindTooltip('<span class="etiket-yeni">📍 '+s.yeni+'</span><span class="etiket-eski">📜 '+s.eski+'</span>',{permanent:true,direction:'top',offset:[0,-8],className:'sokak-etiket'});
+poly.bindPopup('<b>'+s.yeni+'</b><br>📜 '+s.eski+'<br>'+s.aciklama+'<br><small>'+s.pafta+'</small>');
+s._line=poly;
+var d=document.createElement('div');d.textContent=(i+1)+'. '+s.yeni;d.onclick=function(){map.setView(orta,16);poly.openPopup();};document.getElementById('liste').appendChild(d);
+});
+document.getElementById('sokakSayi').textContent=sokaklar.length;
+document.getElementById('eraBtn').onclick=function(){document.body.classList.toggle('pervititch-aktif');var a=document.body.classList.contains('pervititch-aktif');document.getElementById('eraBtn').textContent=a?'📍 Günümüze Dön':"⏳ Pervititch'e Geç";document.getElementById('durumText').innerHTML=a?'<b>Şu an:</b> Pervititch':'<b>Şu an:</b> Günümüz';sokaklar.forEach(function(s){s._line.setStyle({color:a?'#b45309':'#1d4ed8',fillColor:a?'#b45309':'#1d4ed8'});});};
+var aramaInput=document.getElementById('arama'),sonucDiv=document.getElementById('sonuclar');
+aramaInput.addEventListener('input',function(){var q=this.value.toLocaleLowerCase('tr').trim();sonucDiv.innerHTML='';if(q.length<2)return;var b=sokaklar.filter(function(s){return s.yeni.toLocaleLowerCase('tr').includes(q)||s.eski.toLocaleLowerCase('tr').includes(q);});if(!b.length){sonucDiv.innerHTML='<div>Yok</div>';return;}b.slice(0,8).forEach(function(s){var d=document.createElement('div');d.innerHTML='<b>'+s.yeni+'</b><br><small>'+s.eski+'</small>';d.onclick=function(){var orta=s.koordinatlar[Math.floor(s.koordinatlar.length/2)];map.setView(orta,16);s._line.openPopup();};sonucDiv.appendChild(d);});});
+}
+</script>
+<script>window.__CF$cv$params={r:'a64c9dd39e0c0c6b',t:'MTc5NjQwNjIzOQ==',u:'01a24227e0737371bd08c56dd9f81f07',ut:'CiKqN2lKA0H4akf5pxdLrqP7nhWVr-NU4JCdls_l-eopWrJEKclC95mKzYtlQA0oUj0U35Yoo9-ZDn9XrWa4VHJD-x7tpo54kx7a483oTFPt_wkRufLPEugVR0E84uEtMdJiSl6qdG0ziUC_xbJBUtTo-sCSn46sm37GM6FzLHKaGz3defQ8OdCz68twso6eSg',i:60};(function(){if(!document.body)return;var l=window.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/precursor/main.js?ray=a64c9dd39e0c0c6b',s=document.createElement('script');s.src=o?new URL(u,o).href:u;document.head.appendChild(s);})();</script><script>window.__CF$cv$params={r:'a6747848298ed285',t:'MTc5NjgyNDEzMQ==',u:'01a25b10695876c4a658ba410fd7e243',ut:'CrObFonuw7g9aABv7IXjb8cRq-9GcsHewf3Kh3hbKWAmq5Z8BhGOniuUH045jAiOh2e73my960ZqPNToTAZJtHYw3lkNqXD4ZFKayLboWU4Q4-Cvm7OdZuzgmgX1S4dIVJBiPumb7W2gol1b3RMHaPEQVWP16RqN4c3T90vun9derLky8IYH11DWpE4_lEzT1g',i:60};(function(){if(!document.body)return;var l=window.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/precursor/main.js?ray=a6747848298ed285',s=document.createElement('script');s.src=o?new URL(u,o).href:u;document.head.appendChild(s);})();</script><script>window.__CF$cv$params={r:'a67bdd7eeffdf794',t:'MTc5NjkwMTY3Nw==',u:'01a25fafacdb727c89c029a9131bca4e',ut:'Chu5SO20X6rPB6Xf-sR7_7GU8XMGM5R3laWe2xFks7RtikxtTZOCmJ5WRrM2MpzJATPSwgAjU94S7b50tj-6WZt7yZ0St2ZfXu-Zru8agyIg0lG4EEEoVq0RgQPEuVGXU_b-SPFvqP_DL-mo1Cye9LdsFfT7gN1gasKbvSFkkWh5tPLBnn9TN4ZIgzHYdg0quA',i:60};(function(){if(!document.body)return;var l=window.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/precursor/main.js?ray=a67bdd7eeffdf794',s=document.createElement('script');s.src=o?new URL(u,o).href:u;document.head.appendChild(s);})();</script></body>
+</html>
